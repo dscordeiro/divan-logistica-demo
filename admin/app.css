@@ -153,3 +153,4 @@ ul.help{padding-left:28px}
 .modal .mb{grid-template-columns:minmax(0,1fr)}
 .grid2>*,.grid3>*{min-width:0}
 label.f > input,label.f > select,label.f > textarea{width:100%;min-width:0}
+label.f[hidden]{display:none}

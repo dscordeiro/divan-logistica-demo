@@ -218,7 +218,7 @@ export default async function adminRoutes(app) {
     if (!name) return { error: 'Informe o nome da campanha.' };
     const utm = {};
     for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term']) {
-      const v = String(b.default_utm?.[k] || '').trim().slice(0, 100);
+      const v = String(b.default_utm?.[k] || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '-').slice(0, 100);
       if (v) utm[k] = v;
     }
     const landing = ['page', 'cta', 'review'].includes(b.landing) ? b.landing : 'page';

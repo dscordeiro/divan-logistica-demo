@@ -297,3 +297,15 @@ test('admin exclui campanha: link vira página normal, histórico fica e vai par
   if (r.statusCode === 302) assert.equal(r.headers.location, '/');
   assert.ok(await db.one("SELECT 1 x FROM audit_log WHERE action='excluiu' AND entity_id='apagar-teste'"));
 });
+
+test('campanha salva botão/loja de destino e normaliza UTM', async () => {
+  const cr = await app.inject({ method: 'POST', url: '/admin/api/campaigns', headers: H(adminCookie), payload: { slug: 'qr-nb', name: 'QR NB', channel: 'qr_loja', landing: 'review', landing_store: 'nova-brasilia', default_utm: { utm_source: 'QrCode', utm_campaign: 'NB Aniversário' } } });
+  assert.equal(cr.statusCode, 200);
+  const c = cr.json();
+  assert.equal(c.landing_store, 'nova-brasilia');
+  assert.deepEqual(c.default_utm, { utm_source: 'qrcode', utm_campaign: 'nb-aniversario' });
+  const up = await app.inject({ method: 'PUT', url: `/admin/api/campaigns/${c.id}`, headers: H(adminCookie), payload: { landing: 'cta', landing_cta: 'televendas' } });
+  assert.equal(up.json().landing_cta, 'televendas');
+  const r = await app.inject({ url: '/c/qr-nb', headers: visitor() });
+  assert.equal(r.statusCode, 302);
+});

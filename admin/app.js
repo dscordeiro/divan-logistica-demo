@@ -353,8 +353,8 @@
       '<div class="grid3"><label class="f">Onde será divulgada<select name="channel">' + opt((state.channels || Object.keys(CHN)).map(function (k) { return [k, CHN[k] || k]; }), c.channel) + '</select></label>' +
       '<label class="f">Código no WhatsApp<input name="short_code" maxlength="8" value="' + esc(c.short_code || '') + '" placeholder="GZ26"><span class="h">Opcional. Aparece no fim da mensagem: [GZ26]. Até 8 letras ou números.</span></label>' +
       '<label class="f">Ao abrir o link<select name="landing">' + opt([['page', 'Mostrar a página'], ['cta', 'Ir direto para um botão'], ['review', 'Ir direto para avaliar uma loja']], c.landing) + '</select></label></div>' +
-      '<div class="grid2"><label class="f">Botão (se for direto)<select name="landing_cta"><option value="">—</option>' + opt(state.meta.ctas.map(function (x) { return [x.key, x.label]; }), c.landing_cta) + '</select></label>' +
-      '<label class="f">Loja (se for avaliar)<select name="landing_store"><option value="">—</option>' + opt(state.meta.stores.map(function (x) { return [x.slug, x.name]; }), c.landing_store) + '</select></label></div>' +
+      '<div class="grid2"><label class="f" id="f-cta">Qual botão abrir<select name="landing_cta"><option value="">—</option>' + opt(state.meta.ctas.map(function (x) { return [x.key, x.label]; }), c.landing_cta) + '</select></label>' +
+      '<label class="f" id="f-store">Qual loja avaliar<select name="landing_store"><option value="">—</option>' + opt(state.meta.stores.map(function (x) { return [x.slug, x.name]; }), c.landing_store) + '</select></label></div>' +
       '<fieldset><legend>Etiquetas UTM (opcional)</legend>' +
       '<div class="help"><b>Para que serve:</b> UTM são etiquetas que vão junto no link e aparecem nos relatórios (coluna UTM e CSV) e no Google Analytics do site, se a pessoa seguir para lá. ' +
       'Este painel já mede a campanha sozinho pelo identificador do link, então <b>pode deixar em branco</b>. Preencha só se quiser cruzar com o Analytics ou agrupar várias campanhas.' +
@@ -367,6 +367,8 @@
       '<label class="f">Observações<textarea name="notes">' + esc(c.notes || '') + '</textarea></label>' +
       '<label class="chk"><input type="checkbox" name="is_active"' + (c.is_active ? ' checked' : '') + '> Ativa</label>';
     openModal(isNew ? 'Nova campanha' : 'Editar campanha', body, function (f) {
+      if (f.landing.value === 'cta' && !f.landing_cta.value) return Promise.reject(new Error('Escolha qual botão o link deve abrir.'));
+      if (f.landing.value === 'review' && !f.landing_store.value) return Promise.reject(new Error('Escolha qual loja o link deve abrir para avaliar.'));
       var data = { name: f.name.value, slug: f.slug.value.trim(), channel: f.channel.value, short_code: f.short_code.value, landing: f.landing.value,
         landing_cta: f.landing_cta.value, landing_store: f.landing_store.value, starts_at: f.starts_at.value, ends_at: f.ends_at.value, notes: f.notes.value, is_active: f.is_active.checked,
         default_utm: { utm_source: f.utm_source.value, utm_medium: f.utm_medium.value, utm_campaign: f.utm_campaign.value } };
@@ -375,6 +377,9 @@
         return api('GET', '/admin/api/meta').then(function (m) { state.meta = m; viewCampanhas(); });
       });
     });
+    // Mostra só o campo que vale para a opção escolhida em "Ao abrir o link"
+    var syncLanding = function () { var l = mform.landing.value; document.getElementById('f-cta').hidden = l !== 'cta'; document.getElementById('f-store').hidden = l !== 'review'; };
+    mform.landing.onchange = syncLanding; syncLanding();
     if (!isNew) {
       var del = document.createElement('button'); del.type = 'button'; del.className = 'btn danger'; del.textContent = 'Excluir campanha';
       del.onclick = function () { confirmDeleteCampaign(c); };
