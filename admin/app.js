@@ -121,7 +121,7 @@
     mform.onsubmit = function (e) {
       if (!onSave) return;
       e.preventDefault();
-      var btn = mform.querySelector('.mf .brand'); btn.disabled = true;
+      var btn = mform.querySelector('.mf [type=submit]'); btn.disabled = true;
       Promise.resolve().then(function () { return onSave(mform); }).then(function () { closeModal(); }, function (er) { btn.disabled = false; document.getElementById('merr').textContent = er.message; });
     };
     modal.showModal();
