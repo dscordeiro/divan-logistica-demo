@@ -17,7 +17,7 @@ function removeFirstAccessFile() {
 const LOCK_AFTER = 5, LOCK_MIN = 15;
 
 // ---------- Auditoria ----------
-async function audit(req, action, entity = null, entityId = null, diff = null) {
+export async function audit(req, action, entity = null, entityId = null, diff = null) {
   await db.query('INSERT INTO audit_log(user_id,user_email,action,entity,entity_id,diff,ip_prefix) VALUES($1,$2,$3,$4,$5,$6::jsonb,$7)',
     [req.user?.id || null, req.user?.email || null, action, entity, entityId == null ? null : String(entityId), diff ? JSON.stringify(diff) : null, ipPrefix(req.ip)]);
 }
@@ -35,7 +35,7 @@ async function createSession(reply, req, userId, stage) {
     [userId, sha256(token), stage, ipPrefix(req.ip), String(req.headers['user-agent'] || '').slice(0, 120)]);
   reply.setCookie(COOKIE, token, { path: '/admin', httpOnly: true, sameSite: 'strict', secure: config.isProd || req.protocol === 'https', maxAge: 60 * 60 * 24 });
 }
-async function loadSession(req) {
+export async function loadSession(req) {
   const token = req.cookies?.[COOKIE];
   if (!token || token.length > 100) return null;
   const s = await db.one(`SELECT s.id AS sid, s.stage, u.* FROM admin_sessions s JOIN users u ON u.id=s.user_id

@@ -94,7 +94,7 @@
 
   // ---------- estrutura ----------
   var NAV = [
-    ['dashboard', 'Dashboard', 'all'], ['eventos', 'Eventos', 'all'], ['campanhas', 'Campanhas e links', 'all'], ['lojas', 'Lojas e Google', 'all'],
+    ['dashboard', 'Dashboard', 'all'], ['eventos', 'Eventos', 'all'], ['campanhas', 'Campanhas e links', 'all'], ['lojas', 'Lojas e Google', 'all'], ['vendedores', 'Vendedores', 'all'],
     ['sep'], ['atalhos', 'Atalhos da página', 'admin'], ['usuarios', 'Usuários', 'admin'], ['auditoria', 'Auditoria', 'admin'], ['config', 'Configurações', 'admin'],
     ['sep'], ['conta', 'Minha conta', 'all'],
   ];
@@ -510,6 +510,64 @@
     });
   }
 
+
+  // ---------- Vendedores (área do vendedor, 19/11/2026) ----------
+  function viewVendedores() {
+    var dias = state.vdDias || 30;
+    var acts = '<select id="vd-dias" aria-label="Período">' + [[7, 'Últimos 7 dias'], [30, 'Últimos 30 dias'], [90, 'Últimos 90 dias']].map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === dias ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select> ' +
+      '<a class="btn ghost" href="/admin/api/sellers/links.csv?dias=' + dias + '">Baixar CSV</a>' + (isAdmin() ? ' <button class="btn brand" id="vd-imp">Importar lista</button>' : '');
+    var v = shell('vendedores', 'Vendedores', 'Links do site mandados pela área do vendedor (alodivan.com.br/vendedor). A venda aparece no pedido da Shopify como "Vendedor: código".', acts);
+    document.getElementById('vd-dias').onchange = function (e) { state.vdDias = Number(e.target.value); viewVendedores(); };
+    if (isAdmin()) document.getElementById('vd-imp').onclick = importarVendedores;
+    api('GET', '/admin/api/sellers?dias=' + dias).then(function (r) {
+      var rows = r.rows;
+      if (!rows.length) { v.innerHTML = '<div class="card"><p class="sub">Nenhum vendedor cadastrado. ' + (isAdmin() ? 'Use "Importar lista" e cole a planilha (código, nome, loja).' : 'Peça a um administrador para importar a lista.') + '</p></div>'; return; }
+      var lojas = {};
+      rows.forEach(function (x) { var l = lojas[x.store || '–'] = lojas[x.store || '–'] || { n: 0, wa: 0, cp: 0, ativos: 0 }; l.n++; l.wa += x.whatsapp; l.cp += x.copiar; if (x.whatsapp + x.copiar > 0) l.ativos++; });
+      var resumo = '<div class="tbl-wrap"><table><thead><tr><th>Loja</th><th class="n">Vendedores</th><th class="n">Usaram no período</th><th class="n">Links pelo WhatsApp</th><th class="n">Links copiados</th><th class="n">Total</th></tr></thead><tbody>' +
+        Object.keys(lojas).sort().map(function (k) { var l = lojas[k]; return '<tr><td>' + esc(k) + '</td><td class="n">' + n(l.n) + '</td><td class="n">' + n(l.ativos) + '</td><td class="n">' + n(l.wa) + '</td><td class="n">' + n(l.cp) + '</td><td class="n"><b>' + n(l.wa + l.cp) + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
+      var sit = function (x) {
+        if (!x.is_active) return '<span class="pill off">inativo</span>';
+        if (x.locked_until && new Date(x.locked_until) > new Date()) return '<span class="pill warn">bloqueio temporário</span>';
+        if (!x.has_pin) return '<span class="pill warn">sem senha</span>';
+        return '<span class="pill ok">ativo</span>';
+      };
+      var lista = '<div class="tbl-wrap"><table><thead><tr><th>Loja</th><th class="n">Código</th><th>Vendedor</th><th>Situação</th><th class="n">WhatsApp</th><th class="n">Copiados</th><th>Último link</th><th>Último acesso</th>' + (isAdmin() ? '<th></th>' : '') + '</tr></thead><tbody>' +
+        rows.map(function (x) {
+          return '<tr><td>' + esc(x.store) + '</td><td class="n">' + esc(x.code) + '</td><td>' + esc(x.name) + '</td><td>' + sit(x) + '</td><td class="n">' + n(x.whatsapp) + '</td><td class="n">' + n(x.copiar) + '</td><td>' + dt(x.last_link_at) + '</td><td>' + dt(x.last_login_at) + '</td>' +
+            (isAdmin() ? '<td><button class="btn ghost sm" data-vd="' + x.id + '">' + (x.has_pin ? 'Editar' : 'Gerar senha') + '</button></td>' : '') + '</tr>';
+        }).join('') + '</tbody></table></div>';
+      v.innerHTML = '<h2 class="sec">Por loja</h2>' + resumo + '<h2 class="sec">Por vendedor</h2>' + lista;
+      v.querySelectorAll('[data-vd]').forEach(function (b) { b.onclick = function () { vendedorForm(rows.find(function (x) { return x.id == b.dataset.vd; })); }; });
+    });
+  }
+  function vendedorForm(x) {
+    var body = '<div class="grid3"><label class="f">Código do Winthor<input value="' + esc(x.code) + '" readonly></label><label class="f">Nome<input name="nome" required value="' + esc(x.name) + '"></label><label class="f">Loja<input name="loja" value="' + esc(x.store) + '"></label></div>' +
+      '<label class="f">Situação<select name="ativo"><option value="1"' + (x.is_active ? ' selected' : '') + '>Ativo</option><option value="0"' + (!x.is_active ? ' selected' : '') + '>Inativo (saiu da empresa: não entra mais)</option></select></label>' +
+      '<label class="chk"><input type="checkbox" name="gerar_pin"' + (x.has_pin ? '' : ' checked') + '> ' + (x.has_pin ? 'Gerar senha nova (a antiga deixa de valer e o celular dele sai da conta)' : 'Gerar a senha de 4 números') + '</label>' +
+      '<label class="chk"><input type="checkbox" name="desbloquear"> Liberar bloqueio por tentativas</label>';
+    openModal('Vendedor · ' + x.name, body, function (f) {
+      return api('PUT', '/admin/api/sellers/' + x.id, { nome: f.nome.value, loja: f.loja.value, ativo: f.ativo.value === '1', gerar_pin: f.gerar_pin.checked, desbloquear: f.desbloquear.checked }).then(function (r) {
+        viewVendedores();
+        if (r.pin) setTimeout(function () {
+          openModal('Senha de ' + x.name, '<p class="sub">Entregue ao vendedor. Ela não aparece de novo: se perder, gere outra.</p><p class="pin-grande">' + esc(r.pin) + '</p>' +
+            '<p class="note">Ele entra em <b>alodivan.com.br/vendedor</b> com o código <b>' + esc(x.code) + '</b> e essa senha.</p>');
+        }, 50); else toast('Vendedor salvo');
+      });
+    });
+  }
+  function importarVendedores() {
+    var body = '<p class="sub">Cole a lista da planilha: uma linha por vendedor, com código, nome e loja (separados por tabulação ou ponto e vírgula). A linha de títulos é ignorada. Quem já existe tem nome e loja atualizados; a senha não muda.</p>' +
+      '<label class="f">Lista<textarea name="lista" rows="12" placeholder="154	Samuel Medeiros	Guaçuí"></textarea></label>';
+    openModal('Importar vendedores', body, function (f) {
+      var vendedores = f.lista.value.split(/\r?\n/).map(function (l) { return l.split(/\t|;/).map(function (c) { return c.trim(); }); })
+        .filter(function (c) { return c.length >= 2 && /^\d+$/.test(c[0]); })
+        .map(function (c) { return { codigo: c[0], nome: c[1], loja: c[2] || '' }; });
+      if (!vendedores.length) return Promise.reject(new Error('Nenhuma linha com código numérico.'));
+      return api('POST', '/admin/api/sellers/import', { vendedores: vendedores }).then(function (r) { toast(r.total + ' vendedores importados (' + r.novos + ' novos)'); viewVendedores(); });
+    }, 'Importar');
+  }
+
   // ---------- Usuários ----------
   function viewUsuarios() {
     var v = shell('usuarios', 'Usuários', 'Administrador edita tudo; visualizador só consulta métricas, eventos e links.', '<button class="btn brand" id="new">Novo usuário</button>');
@@ -538,7 +596,7 @@
   }
 
   // ---------- Auditoria ----------
-  var ACT = { login: 'Entrou', logout: 'Saiu', login_falhou: 'Tentativa de login falhou', criou: 'Criou', alterou: 'Alterou', alterou_numeros: 'Alterou números', exportou_csv: 'Exportou CSV', senha_alterada: 'Trocou a senha', redefiniu_senha: 'Redefiniu senha', redefiniu_2fa: 'Redefiniu 2FA', '2fa_ativado': 'Ativou 2FA' };
+  var ACT = { importou: 'Importou', gerou_pin: 'Gerou senha de vendedor', login: 'Entrou', logout: 'Saiu', login_falhou: 'Tentativa de login falhou', criou: 'Criou', alterou: 'Alterou', alterou_numeros: 'Alterou números', exportou_csv: 'Exportou CSV', senha_alterada: 'Trocou a senha', redefiniu_senha: 'Redefiniu senha', redefiniu_2fa: 'Redefiniu 2FA', '2fa_ativado': 'Ativou 2FA' };
   function viewAuditoria() {
     var page = state.auPage || 1;
     var v = shell('auditoria', 'Auditoria', 'Quem fez o quê no painel, e quando');
@@ -597,7 +655,7 @@
   }
 
   // ---------- roteador ----------
-  var VIEWS = { dashboard: viewDashboard, eventos: viewEventos, campanhas: viewCampanhas, lojas: viewLojas, atalhos: viewAtalhos, usuarios: viewUsuarios, auditoria: viewAuditoria, config: viewConfig, conta: viewConta };
+  var VIEWS = { vendedores: viewVendedores, dashboard: viewDashboard, eventos: viewEventos, campanhas: viewCampanhas, lojas: viewLojas, atalhos: viewAtalhos, usuarios: viewUsuarios, auditoria: viewAuditoria, config: viewConfig, conta: viewConta };
   var ADMIN_ONLY = { atalhos: 1, usuarios: 1, auditoria: 1, config: 1 };
   function route() {
     if (!state.user) return;

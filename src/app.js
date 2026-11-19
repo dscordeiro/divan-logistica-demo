@@ -7,6 +7,7 @@ import rateLimit from '@fastify/rate-limit';
 import { config, ROOT } from './config.js';
 import publicRoutes from './public-routes.js';
 import adminRoutes from './admin-routes.js';
+import sellerRoutes from './seller-routes.js';
 
 export async function buildApp({ logger = true } = {}) {
   const app = Fastify({
@@ -26,7 +27,7 @@ export async function buildApp({ logger = true } = {}) {
     reply.header('x-frame-options', 'DENY');
     reply.header('referrer-policy', reply.getHeader('referrer-policy') || 'strict-origin-when-cross-origin');
     reply.header('permissions-policy', 'camera=(), microphone=(), geolocation=()');
-    reply.header('content-security-policy',
+    if (!reply.getHeader('content-security-policy')) reply.header('content-security-policy',
       "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
     if (config.isProd) reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
     return payload;
@@ -38,9 +39,10 @@ export async function buildApp({ logger = true } = {}) {
 
   await app.register(publicRoutes);
   await app.register(adminRoutes);
+  await app.register(sellerRoutes);
 
   app.setNotFoundHandler((req, reply) => {
-    if (req.url.startsWith('/admin/api')) return reply.code(404).send({ error: 'Não encontrado' });
+    if (req.url.startsWith('/admin/api') || req.url.startsWith('/vendedor/api')) return reply.code(404).send({ error: 'Não encontrado' });
     return reply.redirect('/', 302);
   });
   app.setErrorHandler((err, req, reply) => {

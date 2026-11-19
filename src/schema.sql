@@ -214,3 +214,40 @@ ALTER TABLE ctas ADD COLUMN IF NOT EXISTS show_call BOOLEAN NOT NULL DEFAULT fal
 ALTER TABLE ctas ADD COLUMN IF NOT EXISTS opens_stores BOOLEAN NOT NULL DEFAULT false;
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS phone TEXT;
 ALTER TABLE stores ADD COLUMN IF NOT EXISTS hours_text TEXT;
+
+-- v3 (19/11/2026): área do vendedor. Vendedores entram com código do Winthor + PIN e mandam links do site com ?v=CÓDIGO.
+CREATE TABLE IF NOT EXISTS sellers (
+  id              SERIAL PRIMARY KEY,
+  code            TEXT NOT NULL UNIQUE,
+  name            TEXT NOT NULL,
+  store           TEXT NOT NULL DEFAULT '',
+  pin_hash        TEXT,
+  is_active       BOOLEAN NOT NULL DEFAULT true,
+  failed_attempts INT NOT NULL DEFAULT 0,
+  locked_until    TIMESTAMPTZ,
+  last_login_at   TIMESTAMPTZ,
+  created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS seller_sessions (
+  id           SERIAL PRIMARY KEY,
+  seller_id    INT NOT NULL REFERENCES sellers(id) ON DELETE CASCADE,
+  token_hash   TEXT NOT NULL UNIQUE,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at   TIMESTAMPTZ NOT NULL,
+  revoked_at   TIMESTAMPTZ
+);
+CREATE TABLE IF NOT EXISTS seller_links (
+  id             BIGSERIAL PRIMARY KEY,
+  occurred_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
+  seller_code    TEXT NOT NULL,
+  seller_name    TEXT,
+  store          TEXT,
+  action         TEXT NOT NULL CHECK (action IN ('whatsapp','copiar')),
+  kind           TEXT NOT NULL CHECK (kind IN ('produto','site')),
+  product_handle TEXT,
+  product_title  TEXT
+);
+CREATE INDEX IF NOT EXISTS sl_time_idx ON seller_links(occurred_at);
+CREATE INDEX IF NOT EXISTS sl_code_time_idx ON seller_links(seller_code, occurred_at);
