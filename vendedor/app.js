@@ -17,7 +17,7 @@
   function api(method, url, body) {
     var opt = { method: method, headers: { 'x-dv': '1' }, credentials: 'same-origin' };
     if (body !== undefined) { opt.headers['content-type'] = 'application/json'; opt.body = JSON.stringify(body); }
-    return fetch(url, opt).then(function (r) {
+    return fetch(url, opt).catch(function () { throw new Error('Sem conexão. Confira a internet do celular e tente de novo.'); }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 401 && url.indexOf('/entrar') < 0) { state.seller = null; renderLogin(); throw new Error('sessao'); }
         if (!r.ok) throw new Error(j.error || 'Algo deu errado. Tente de novo.');

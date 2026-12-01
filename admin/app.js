@@ -18,13 +18,22 @@
   function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.hidden = false; clearTimeout(toast._t); toast._t = setTimeout(function () { t.hidden = true; }, 2600); }
   function copy(text) { (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject()).then(function () { toast('Link copiado'); }, function () { prompt('Copie o link:', text); }); }
 
+  // Mensagem de erro sempre em português: falhas internas do painel (TypeError etc.) não aparecem em inglês
+  function msgErro(er) {
+    if (!er) return 'Algo deu errado. Tente de novo.';
+    if (er instanceof TypeError || er instanceof ReferenceError || er instanceof SyntaxError || er instanceof RangeError) {
+      if (window.console) console.error(er);
+      return 'Não foi possível concluir por um erro no painel. Atualize a página e tente de novo; se continuar, avise a Leaf.';
+    }
+    return msgErro(er) || 'Algo deu errado. Tente de novo.';
+  }
   function api(method, url, body) {
     var opt = { method: method, headers: { 'x-dv': '1' }, credentials: 'same-origin' };
     if (body !== undefined) { opt.headers['content-type'] = 'application/json'; opt.body = JSON.stringify(body); }
-    return fetch(url, opt).then(function (r) {
+    return fetch(url, opt).catch(function () { throw new Error('Sem conexão com o servidor. Confira a internet e tente de novo.'); }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (r.status === 401 && url.indexOf('/login') < 0 && url.indexOf('/me') < 0) { state.user = null; renderLogin(); throw new Error('Sessão expirada'); }
-        if (!r.ok) throw new Error(j.error || 'Erro ' + r.status);
+        if (!r.ok) throw new Error(j.error || 'O servidor recusou a operação (código ' + r.status + '). Tente de novo.');
         return j;
       });
     });
@@ -40,7 +49,7 @@
         '<div class="err" id="err"></div><button class="btn brand">Confirmar</button></form></div></div>';
       document.getElementById('f2').onsubmit = function (e) {
         e.preventDefault();
-        api('POST', '/admin/api/login/2fa', { code: e.target.code.value.trim() }).then(afterLogin, function (er) { document.getElementById('err').textContent = er.message; });
+        api('POST', '/admin/api/login/2fa', { code: e.target.code.value.trim() }).then(afterLogin, function (er) { document.getElementById('err').textContent = msgErro(er); });
       };
       return;
     }
@@ -54,7 +63,7 @@
       var b = e.target.querySelector('button'); b.disabled = true;
       api('POST', '/admin/api/login', { email: e.target.email.value, password: e.target.password.value })
         .then(function (r) { if (r.stage === 'full') afterLogin(r); else renderLogin(r.stage); },
-          function (er) { b.disabled = false; document.getElementById('err').textContent = er.message; });
+          function (er) { b.disabled = false; document.getElementById('err').textContent = msgErro(er); });
     };
   }
   function renderSetup(setup) {
@@ -67,7 +76,7 @@
       e.preventDefault();
       var f = e.target; if (f.p1.value !== f.p2.value) { document.getElementById('err').textContent = 'As senhas não conferem.'; return; }
       api('POST', '/admin/api/setup', { password: f.p1.value }).then(function (r) { if (r.stage === 'full') afterLogin(r); else renderLogin(r.stage); },
-        function (er) { document.getElementById('err').textContent = er.message; });
+        function (er) { document.getElementById('err').textContent = msgErro(er); });
     };
   }
   function render2faSetup(forced) {
@@ -83,9 +92,9 @@
         e.preventDefault(); e.stopPropagation();
         api('POST', '/admin/api/2fa/enable', { code: e.target.code.value.trim() }).then(function (x) {
           if (forced) afterLogin(x); else { closeModal(); state.user.totp_enabled = true; toast('Verificação em duas etapas ativada'); route(); }
-        }, function (er) { document.getElementById('err').textContent = er.message; });
+        }, function (er) { document.getElementById('err').textContent = msgErro(er); });
       };
-    }, function (er) { renderLogin(null, er.message); });
+    }, function (er) { renderLogin(null, msgErro(er)); });
   }
   function afterLogin(r) {
     state.user = r.user;
@@ -122,7 +131,7 @@
       if (!onSave) return;
       e.preventDefault();
       var btn = mform.querySelector('.mf [type=submit]'); btn.disabled = true;
-      Promise.resolve().then(function () { return onSave(mform); }).then(function () { closeModal(); }, function (er) { btn.disabled = false; document.getElementById('merr').textContent = er.message; });
+      Promise.resolve().then(function () { return onSave(mform); }).then(function () { closeModal(); }, function (er) { btn.disabled = false; document.getElementById('merr').textContent = msgErro(er); });
     };
     modal.showModal();
   }
@@ -265,7 +274,7 @@
       chart('c-hour', { type: 'bar', data: { labels: hours.map(function (_, i) { return String(i).padStart(2, '0') + 'h'; }), datasets: [{ label: 'Cliques', data: hours, backgroundColor: '#E8590C', borderRadius: 4, maxBarThickness: 22 }] } });
       var wd = WD.map(function (_, i) { return (d.byWeekday.find(function (x) { return x.d === i; }) || {}).clicks || 0; });
       chart('c-wd', { type: 'bar', data: { labels: WD, datasets: [{ label: 'Cliques', data: wd, backgroundColor: '#E8590C', borderRadius: 4, maxBarThickness: 36 }] } });
-    }, function (er) { document.getElementById('dash').innerHTML = '<div class="empty">' + esc(er.message) + '</div>'; });
+    }, function (er) { document.getElementById('dash').innerHTML = '<div class="empty">' + esc(msgErro(er)) + '</div>'; });
   }
   function fmtPhone(p) { var m = String(p || '').replace(/\D/g, '').match(/^55(\d{2})(\d{4,5})(\d{4})$/); return m ? '(' + m[1] + ') ' + m[2] + '-' + m[3] : p; }
   function destLabel(s) { var raw = String(s.destination || ''); var i = raw.lastIndexOf(':'); var name = i > 0 ? raw.slice(0, i) : (s.cta_key || ''); var num = i > 0 ? raw.slice(i + 1).trim() : raw;
@@ -442,7 +451,7 @@
       var data = { label: f.label.value, style: f.style.value, sort_order: Number(f.sort_order.value), is_active: f.is_active.checked };
       if (c.type === 'url') { data.url = f.url.value.trim(); data.opens_stores = f.opens_stores.checked; }
       if (c.type === 'whatsapp_tel') data.show_call = f.show_call.checked;
-      else {
+      if (c.type !== 'url') {
         data.wa_message = f.wa_message.value; data.distribution = f.distribution.value;
         data.destinations = Array.prototype.map.call(mform.querySelectorAll('.dest'), function (row) {
           return { id: row.dataset.id || null, label: row.querySelector('[name=dlabel]').value, phone_e164: row.querySelector('[name=dphone]').value, weight: row.querySelector('[name=dweight]').value, is_active: row.querySelector('[name=dactive]').checked };
@@ -635,7 +644,7 @@
         e.preventDefault(); var f = e.target;
         api('PUT', '/admin/api/settings', { retention_days: Number(f.retention_days.value), internal_ips: f.internal_ips.value.split(/\s+/).filter(Boolean),
           page: { intro: f.intro.value, footer: f.footer.value, reviews_title: f.reviews_title.value, reviews_text: f.reviews_text.value, privacy_contact: f.privacy_contact.value } })
-          .then(function () { toast('Configurações salvas'); }, function (er) { toast(er.message); });
+          .then(function () { toast('Configurações salvas'); }, function (er) { toast(msgErro(er)); });
       };
     });
   }
@@ -649,7 +658,7 @@
       (state.user.totp_enabled ? '<span class="pill ok">Ativa</span><p class="note">Perdeu o celular? Peça a um administrador para redefinir.</p>' : '<button class="btn brand" id="en2fa">Ativar agora</button>') + '</section></div>';
     document.getElementById('pw').onsubmit = function (e) {
       e.preventDefault();
-      api('POST', '/admin/api/password', { current: e.target.current.value, next: e.target.next.value }).then(function () { toast('Senha alterada'); e.target.reset(); }, function (er) { toast(er.message); });
+      api('POST', '/admin/api/password', { current: e.target.current.value, next: e.target.next.value }).then(function () { toast('Senha alterada'); e.target.reset(); }, function (er) { toast(msgErro(er)); });
     };
     var b = document.getElementById('en2fa'); if (b) b.onclick = function () { render2faSetup(false); };
   }

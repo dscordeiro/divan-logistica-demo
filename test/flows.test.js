@@ -309,3 +309,19 @@ test('campanha salva botão/loja de destino e normaliza UTM', async () => {
   const r = await app.inject({ url: '/c/qr-nb', headers: visitor() });
   assert.equal(r.statusCode, 302);
 });
+
+test('erros do servidor sempre em português (JSON inválido não vaza mensagem em inglês)', async () => {
+  const r = await app.inject({ method: 'PUT', url: '/admin/api/ctas/1', headers: { ...H(adminCookie), 'content-type': 'application/json' }, payload: '{"label":' });
+  assert.equal(r.statusCode, 400);
+  assert.equal(r.json().error, 'Dados inválidos. Confira os campos e tente de novo.');
+});
+
+test('atalho de link salva destino novo com parâmetros', async () => {
+  const list = (await app.inject({ url: '/admin/api/ctas', headers: H(adminCookie) })).json();
+  const ofertas = (list.rows || list).find((c) => c.key === 'ofertas');
+  const url = 'https://divanmoveis.com.br/collections/natal-feliz?filter.v.availability=1';
+  const r = await app.inject({ method: 'PUT', url: `/admin/api/ctas/${ofertas.id}`, headers: H(adminCookie), payload: { label: ofertas.label, style: ofertas.style, sort_order: ofertas.sort_order, is_active: true, url, opens_stores: false } });
+  assert.equal(r.statusCode, 200, r.body);
+  const again = (await app.inject({ url: '/admin/api/ctas', headers: H(adminCookie) })).json();
+  assert.equal((again.rows || again).find((c) => c.key === 'ofertas').url, url);
+});
