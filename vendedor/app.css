@@ -82,3 +82,10 @@ label,.rotulo{font-size:14px;font-weight:600;display:block;margin-bottom:8px}
 .check{flex:none;width:26px;height:26px;border-radius:50%;background:var(--amarelo);display:grid;place-items:center}
 .limpar[hidden]{display:none}
 .toast small.link-manual{user-select:all;-webkit-user-select:all;color:#fff;font-size:15px}
+
+/* Rodapé com os dados da empresa (22/12/2026) */
+.rodape-empresa{max-width:720px;margin:32px auto 0;padding:16px 20px calc(20px + env(safe-area-inset-bottom));text-align:center;font:12px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#6b6b68;border-top:1px solid rgba(0,0,0,.08)}
+.rodape-empresa p{margin:2px 0}
+.rodape-empresa strong{color:#3a3a37;font-weight:600}
+.rodape-empresa a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.rodape-empresa .sem-quebra{white-space:nowrap}
