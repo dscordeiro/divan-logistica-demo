@@ -86,7 +86,7 @@ export async function seed() {
     page: {
       intro: 'Móveis, colchões e eletro com montagem e frete inclusos no sul do ES.',
       footer: 'VF Comercial Ltda · CNPJ 39.694.852/0001-61',
-      privacy_contact: 'privacidade@divanmoveis.com.br',
+      privacy_contact: 'contato@divanmoveis.com.br',
       reviews_title: 'Comprou com a gente?',
       reviews_text: 'Sua avaliação no Google ajuda outras famílias a escolher.',
     },
