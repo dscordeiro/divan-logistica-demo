@@ -46,6 +46,8 @@ export const config = {
   geoDbPath: env.GEOIP_DB ? path.resolve(ROOT, env.GEOIP_DB) : path.join(dataDir, 'geo.mmdb'),
   adminEmail: env.ADMIN_EMAIL || 'daniel@agencialeaf.com.br',
   adminPassword: env.ADMIN_PASSWORD || '',
+  // Acesso extra da equipe: só o hash da senha (scrypt:N:sal:chave), nunca a senha
+  teamAccessHash: (env.ACESSO_EQUIPE_HASH || '').trim(),
   tz: 'America/Sao_Paulo',
   tzOffset: '-03:00', // Brasil sem horário de verão desde 2019
   sessionIdleHours: 8,

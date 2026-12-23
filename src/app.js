@@ -8,6 +8,7 @@ import { config, ROOT } from './config.js';
 import publicRoutes from './public-routes.js';
 import adminRoutes from './admin-routes.js';
 import sellerRoutes from './seller-routes.js';
+import teamGate from './team-gate.js';
 
 export async function buildApp({ logger = true } = {}) {
   const app = Fastify({
@@ -32,6 +33,9 @@ export async function buildApp({ logger = true } = {}) {
     if (config.isProd) reply.header('strict-transport-security', 'max-age=31536000; includeSubDomains');
     return payload;
   });
+
+  // Acesso extra da equipe antes de /admin e /vendedor (vale para todo visitante)
+  await app.register(teamGate);
 
   await app.register(fstatic, { root: path.join(ROOT, 'public'), prefix: '/static/', maxAge: '7d' });
   await app.register(fstatic, { root: path.join(ROOT, 'admin'), prefix: '/admin/static/', decorateReply: false, maxAge: 0 });
