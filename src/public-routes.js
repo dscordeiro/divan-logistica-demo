@@ -7,6 +7,23 @@ import { localDay } from './tracking.js';
 
 const NO_STORE = { 'cache-control': 'no-store, max-age=0', 'referrer-policy': 'strict-origin-when-cross-origin' };
 
+const ROBOTS = `User-agent: *
+Allow: /$
+Allow: /privacidade
+Allow: /static/
+Disallow: /admin
+Disallow: /vendedor
+Disallow: /r/
+Disallow: /c/
+Disallow: /rota/
+Disallow: /avaliar
+
+# Prévia dos links de campanha no Facebook, Instagram e WhatsApp
+User-agent: facebookexternalhit
+Disallow: /admin
+Disallow: /vendedor
+`;
+
 async function activeCampaign(slug) {
   if (!cleanSlug(slug)) return null;
   const c = await db.one('SELECT *, starts_at::text AS starts_at, ends_at::text AS ends_at FROM campaigns WHERE slug=$1', [slug]);
@@ -203,6 +220,12 @@ export default async function publicRoutes(app) {
     const retention = await getSetting('retention_days', 180);
     reply.type('text/html; charset=utf-8');
     return renderPrivacy({ page, retention });
+  });
+
+  // Buscadores: só a página inicial e a de privacidade; atalhos e áreas da equipe ficam de fora
+  app.get('/robots.txt', async (req, reply) => {
+    reply.type('text/plain; charset=utf-8').header('cache-control', 'public, max-age=3600');
+    return ROBOTS;
   });
 
   app.get('/health', async () => ({ ok: true, db: db.kind }));

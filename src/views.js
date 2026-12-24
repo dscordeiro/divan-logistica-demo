@@ -33,7 +33,7 @@ function layout({ title, body, description = '' }) {
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(description)}">
 <link rel="icon" href="/static/brand/icon.png">
-<link rel="stylesheet" href="/static/site.css?v=6">
+<link rel="stylesheet" href="/static/site.css?v=7">
 </head>
 <body>
 ${body}
@@ -88,6 +88,7 @@ export function renderHome({ ctas, stores, page, qs, closedInfo }) {
 </header>
 <main class="wrap">
   <p class="intro">${esc(page.intro).replace(/ (\S+)$/, '&nbsp;$1')}</p>
+  <p class="about">Este é o canal de atendimento das lojas físicas da Divan Móveis (VF Comercial Ltda). Nossa loja na internet é <a href="https://divanmoveis.com.br/">divanmoveis.com.br</a>.</p>
   <ul class="ctas">${buttons}</ul>
 </main>
 

@@ -7,6 +7,8 @@ import { hashPassword } from './auth.js';
 
 const WEEK = { 1: [['08:00', '18:00']], 2: [['08:00', '18:00']], 3: [['08:00', '18:00']], 4: [['08:00', '18:00']], 5: [['08:00', '18:00']], 6: [['08:00', '12:00']] };
 
+const INTRO = 'Móveis, colchões e eletro no sul do ES, com entrega própria e montagem de móveis pela nossa equipe.';
+
 const CTAS = [
   { key: 'televendas', label: 'Falar com Televendas', subtitle: 'Atendimento pelo WhatsApp', icon: 'whatsapp', style: 'primary', sort_order: 1,
     type: 'whatsapp_tel', channel: 'televendas', hours: WEEK,
@@ -14,7 +16,7 @@ const CTAS = [
     outside_hours_msg: 'Fora do horário: deixe sua mensagem, respondemos no próximo atendimento.',
     phones: [['Televendas', '+5528999384184']] },
   { key: 'ofertas', label: 'ACESSE AS OFERTAS DA SEMANA', icon: 'tag', style: 'highlight', sort_order: 2,
-    type: 'url', url: 'https://www.divanmoveis.com.br/campanha', channel: 'ofertas' },
+    type: 'url', url: 'https://divanmoveis.com.br/collections/ofertas-da-semana', channel: 'ofertas' },
   { key: 'lojas', label: 'Lojas e contatos', icon: 'store', style: 'dark', sort_order: 3,
     type: 'url', url: 'https://divanmoveis.com.br/pages/institucional/nossas-lojas', channel: 'lojas' },
   { key: 'assistencia', label: 'Assistência: entrega, montagem e defeito', icon: 'tool', style: 'dark', sort_order: 4,
@@ -84,7 +86,7 @@ export async function seed() {
     retention_days: 180,
     internal_ips: [],
     page: {
-      intro: 'Móveis, colchões e eletro com montagem e frete inclusos no sul do ES.',
+      intro: INTRO,
       footer: 'VF Comercial Ltda · CNPJ 39.694.852/0001-61',
       privacy_contact: 'contato@divanmoveis.com.br',
       reviews_title: 'Comprou com a gente?',
@@ -131,5 +133,15 @@ async function migrateData() {
         [slug, info.address, info.phone, info.hours_text, info.status || null, info.maps_url || null]);
     }
     await setSetting('data_version', 2);
+  }
+  if (v < 3) {
+    // 23/12/2026: tira "montagem e frete inclusos" e conserta o botão de ofertas (a página /campanha não existe).
+    // Só troca se o valor ainda for o antigo; o anterior fica guardado em data_v3_antes.
+    const page = await getSetting('page', {});
+    const ofertas = await db.one("SELECT url FROM ctas WHERE key='ofertas'");
+    await setSetting('data_v3_antes', { intro: page.intro ?? null, ofertas_url: ofertas?.url ?? null });
+    if (/inclus[oa]s?|gr[áa]tis/i.test(page.intro || '')) await setSetting('page', { ...page, intro: INTRO });
+    await db.query("UPDATE ctas SET url='https://divanmoveis.com.br/collections/ofertas-da-semana' WHERE key='ofertas' AND url ~ '^https?://(www[.])?divanmoveis[.]com[.]br/campanha/?$'");
+    await setSetting('data_version', 3);
   }
 }

@@ -113,7 +113,7 @@ test('link de campanha preserva campanha e UTM até o clique e põe o código na
 
 test('UTMs são repassadas ao site da Divan', async () => {
   const r = await app.inject({ url: '/r/ofertas?utm_source=instagram&utm_medium=stories', headers: visitor() });
-  assert.equal(r.headers.location, 'https://www.divanmoveis.com.br/campanha?utm_source=instagram&utm_medium=stories');
+  assert.equal(r.headers.location, 'https://divanmoveis.com.br/collections/ofertas-da-semana?utm_source=instagram&utm_medium=stories');
   const r2 = await app.inject({ url: '/r/site', headers: visitor() });
   assert.match(r2.headers.location, /utm_source=links_divan/);
 });
